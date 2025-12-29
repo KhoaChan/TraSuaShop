@@ -1,21 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:milktea_shop/controllers/user_controller.dart';
-import '../../models/product.dart'; // Đảm bảo import đúng file model
-import '../../models/user_model.dart';
+import '../../models/product.dart';
 import '../../services/product_service.dart';
 import 'admin_edit_product_screen.dart';
+import '../../controllers/user_controller.dart';
 
 class AdminMenuScreen extends StatefulWidget {
-  const AdminMenuScreen({Key? key}) : super(key: key);
+  const AdminMenuScreen({super.key});
 
   @override
   State<AdminMenuScreen> createState() => _AdminMenuScreenState();
 }
 
 class _AdminMenuScreenState extends State<AdminMenuScreen> {
-  final ProductService _productService = ProductService();
   final UserController userController = Get.find<UserController>();
+  final ProductService _productService = ProductService();
   List<Product> _products = [];
   bool _isLoading = true;
   String _errorMessage = ''; // Biến lưu thông báo lỗi
@@ -75,10 +74,9 @@ class _AdminMenuScreenState extends State<AdminMenuScreen> {
 
   void _openEditScreen([Product? product]) async {
     final result = await Navigator.push(
-      context,
-      MaterialPageRoute(
-          builder: (_) => AdminEditProductScreen(product: product)),
-    );
+        context,
+        MaterialPageRoute(
+            builder: (_) => AdminEditProductScreen(product: product)));
 
     if (result == true) {
       _loadProducts();

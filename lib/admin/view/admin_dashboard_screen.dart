@@ -1,21 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
-import 'package:milktea_shop/controllers/user_controller.dart';
-import '../../models/order_model.dart';
-import '../../models/user_model.dart';
 import '../../services/order_service.dart';
+import '../../controllers/user_controller.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
-  const AdminDashboardScreen({Key? key}) : super(key: key);
+  const AdminDashboardScreen({super.key});
 
   @override
   State<AdminDashboardScreen> createState() => _AdminDashboardScreenState();
 }
 
 class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
-  final OrderService _orderService = OrderService();
   final UserController userController = Get.find<UserController>();
+  final OrderService _orderService = OrderService();
   bool _isLoading = true;
 
   // Các biến thống kê
@@ -36,7 +34,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     try {
       final token = userController.token.value;
       if (token.isEmpty) throw Exception("Token không tồn tại");
-      final orders = await _orderService.fetchOrders(token);
+      // 1. Lấy toàn bộ đơn hàng
+      final orders = await _orderService.fetchOrders(userController.token.value);
 
       // Tính toán số liệu
       double revenue = 0;

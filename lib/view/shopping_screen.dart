@@ -4,7 +4,8 @@ import 'package:milktea_shop/controllers/shopping_controller.dart';
 import 'package:milktea_shop/models/product.dart';
 import 'package:milktea_shop/services/product_service.dart';
 import 'package:milktea_shop/utils/number_formatter.dart';
-import 'package:milktea_shop/view/cart_screen.dart'; // Để chuyển sang giỏ hàng
+import 'package:milktea_shop/view/cart_screen.dart';
+import 'package:milktea_shop/view/checkout_screen.dart';
 
 class ShoppingScreen extends StatefulWidget {
   ShoppingScreen({super.key});
@@ -130,28 +131,62 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
             ),
           ),
 
-          // --- DANH SÁCH MÓN ĂN (GRID) ---
-          Expanded(
-            child: _isLoading
-                ? const Center(child: CircularProgressIndicator())
-                : _displayProducts.isEmpty
-                    ? const Center(child: Text("Không tìm thấy sản phẩm nào"))
-                    : GridView.builder(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        gridDelegate:
-                            const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 2, // 2 cột
-                          childAspectRatio:
-                              0.75, // Tỷ lệ khung hình (Cao hơn rộng)
-                          crossAxisSpacing: 12,
-                          mainAxisSpacing: 12,
+          // Tổng tiền + nút thanh toán
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            decoration: BoxDecoration(
+              color: Theme.of(context).cardColor,
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.grey.withOpacity(0.2),
+                  blurRadius: 10,
+                  offset: const Offset(0, -5),
+                )
+              ],
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Obx(() => Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text("Tổng cộng:",
+                            style: TextStyle(color: Colors.grey)),
+                        Text(
+                          NumberFormatter.formatPrice(
+                              shoppingController.totalPrice.value),
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: Theme.of(context).primaryColor,
+                          ),
                         ),
-                        itemCount: _displayProducts.length,
-                        itemBuilder: (context, index) {
-                          final product = _displayProducts[index];
-                          return _buildProductCard(product);
-                        },
-                      ),
+                      ],
+                    )),
+                ElevatedButton.icon(
+                  onPressed: () {
+                    Get.to(() => const CheckoutScreen());
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Theme.of(context).primaryColor,
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 20, vertical: 12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  icon: const Icon(Icons.payment, color: Colors.white),
+                  label: const Text(
+                    'Thanh toán',
+                    style: TextStyle(
+                      fontSize: 16,
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),

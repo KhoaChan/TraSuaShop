@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:lottie/lottie.dart';
-import 'package:milktea_shop/models/user_model.dart';
 import 'package:milktea_shop/utils/app_textstyles.dart';
 import 'package:milktea_shop/utils/number_formatter.dart';
 import 'package:milktea_shop/view/main_screen.dart';
@@ -9,11 +8,8 @@ import 'package:milktea_shop/view/main_screen.dart';
 class OrderConfirmationScreen extends StatefulWidget {
   final String orderNumber;
   final double totalAmount;
-  const OrderConfirmationScreen({
-    super.key,
-    required this.orderNumber,
-    required this.totalAmount,
-  });
+  const OrderConfirmationScreen(
+      {super.key, required this.orderNumber, required this.totalAmount});
 
   @override
   State<OrderConfirmationScreen> createState() =>

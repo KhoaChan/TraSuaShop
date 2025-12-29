@@ -10,6 +10,8 @@ class UserController extends GetxController {
   var role = "customer".obs;
   var avatarPath = "assets/images/avatar-with-black-hair-and-hoodie.png".obs;
 
+  // Trong lib/controllers/user_controller.dart
+
   void setUserData(Map<String, dynamic> data) {
     userId.value = data['_id'] ?? "";
     userName.value = data['FullName'] ?? data['username'] ?? "Người dùng";
@@ -32,5 +34,8 @@ class UserController extends GetxController {
     userPhone.value = "";
     role.value = "customer";
     avatarPath.value = "assets/images/avatar-with-black-hair-and-hoodie.png";
+    token.value = "";
+    role.value = "customer";
+    userPhone.value = "";
   }
 }

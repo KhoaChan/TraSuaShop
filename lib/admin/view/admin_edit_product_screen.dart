@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:milktea_shop/controllers/user_controller.dart';
 import '../../models/product.dart';
-import '../../models/user_model.dart';
 import '../../services/product_service.dart';
 
 class AdminEditProductScreen extends StatefulWidget {
@@ -15,6 +14,7 @@ class AdminEditProductScreen extends StatefulWidget {
 }
 
 class _AdminEditProductScreenState extends State<AdminEditProductScreen> {
+  final UserController userController = Get.find<UserController>();
   final _formKey = GlobalKey<FormState>();
   final UserController userController = Get.find<UserController>();
 
@@ -126,6 +126,8 @@ class _AdminEditProductScreenState extends State<AdminEditProductScreen> {
 
     final productService = ProductService();
     bool success;
+    final token = userController.token.value;
+
     final token = userController.token.value;
 
     try {
