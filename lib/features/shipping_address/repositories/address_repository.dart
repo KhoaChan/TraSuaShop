@@ -1,4 +1,4 @@
-import 'package:milktea_shop/features/shipping%20address/models/address.dart';
+import 'package:milktea_shop/features/shipping_address/models/address.dart';
 
 class AddressRepository {
   List<Address> getAddresses() {

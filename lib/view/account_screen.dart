@@ -2,9 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:milktea_shop/controllers/theme_controller.dart';
 import 'package:milktea_shop/controllers/user_controller.dart';
+import 'package:milktea_shop/controllers/shopping_controller.dart';
 import 'package:milktea_shop/services/auth_service.dart';
 import 'package:milktea_shop/view/signin_screen.dart';
-import 'package:milktea_shop/features/shipping%20address/shipping_address_screen.dart';
+import 'package:milktea_shop/features/shipping_address/shipping_address_screen.dart';
 import 'package:milktea_shop/view/shopping_screen.dart';
 import 'package:milktea_shop/view/wish_list_screen.dart';
 import 'package:milktea_shop/features/order_history/screen/order_history_screen.dart';
@@ -113,8 +114,7 @@ class AccountScreen extends StatelessWidget {
                       icon: Icons.history,
                       title: 'Lịch sử đơn hàng',
                       subtitle: 'Theo dõi trạng thái đơn hàng',
-                      onTap: () => Get.to(() =>
-                          const OrderHistoryScreen()),
+                      onTap: () => Get.to(() => const OrderHistoryScreen()),
                     ),
                     _buildDivider(),
                     _buildAccountItem(
@@ -130,7 +130,7 @@ class AccountScreen extends StatelessWidget {
                       icon: Icons.location_on_outlined,
                       title: 'Sổ địa chỉ',
                       subtitle: 'Quản lý địa chỉ giao hàng',
-                      onTap: () => Get.to(() => ShippingAdressScreen()),
+                      onTap: () => Get.to(() => {}), //ShippingAdressScreen()),
                     ),
                     _buildDivider(),
 
@@ -159,7 +159,7 @@ class AccountScreen extends StatelessWidget {
                       icon: Icons.logout,
                       title: 'Đăng xuất',
                       subtitle: 'Thoát tài khoản',
-                      textColor: Colors.red, // Làm nổi bật nút đăng xuất
+                      textColor: Colors.red,
                       onTap: () {
                         Get.defaultDialog(
                           title: 'Đăng xuất',
@@ -169,13 +169,16 @@ class AccountScreen extends StatelessWidget {
                           confirmTextColor: Colors.white,
                           buttonColor: Colors.red,
                           onConfirm: () async {
-                            // 1. Xóa token trong bộ nhớ máy
+                            // 1. Xóa token và dữ liệu User
                             await _authService.logout();
-
-                            // 2. Reset dữ liệu trong UserController về mặc định
                             userController.clearData();
 
-                            // 3. Quay về màn hình đăng nhập & xóa lịch sử
+                            // 2. --- THÊM DÒNG NÀY: Xóa sạch giỏ hàng ---
+                            // Gọi ShoppingController để xóa list sản phẩm
+                            Get.find<ShoppingController>().clearShopping();
+                            // -------------------------------------------
+
+                            // 3. Quay về màn hình đăng nhập
                             Get.offAll(() => SigninScreen());
 
                             Get.snackbar('Thành công', 'Đã đăng xuất an toàn.');

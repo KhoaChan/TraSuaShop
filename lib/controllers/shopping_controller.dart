@@ -1,5 +1,7 @@
 import 'package:get/get.dart';
+import 'package:get_storage/get_storage.dart';
 import 'package:milktea_shop/models/product.dart';
+import 'package:milktea_shop/models/category_model.dart';
 import 'package:milktea_shop/models/item_option.dart';
 import '../services/api_service.dart';
 
@@ -27,85 +29,172 @@ class ShoppingController extends GetxController {
   var products = <Product>[].obs;
   var filteredProducts = <Product>[].obs;
   var isLoading = true.obs;
-  var selectedCategory = 'ALL'.obs;
+
+  // SỬA: Dùng selectedCategoryId thay vì selectedCategory
+  var selectedCategoryId = 'ALL'.obs;
+  var categories = <CategoryModel>[].obs;
+
+  final _storage = GetStorage();
+  List<dynamic> _favoriteIds = [];
 
   @override
   void onInit() {
     super.onInit();
-    fetchProducts();
+    _favoriteIds = _storage.read<List>('favorites') ?? [];
+    fetchInitialData();
   }
 
-  void fetchProducts() async {
+  // SỬA: Hàm này gọi Future.wait, nên các hàm con PHẢI trả về Future
+  void fetchInitialData() async {
+    isLoading(true);
     try {
-      isLoading(true);
-      var list = await ApiService.fetchProducts();
-      if (list.isNotEmpty) {
-        products.assignAll(list);
-        filteredProducts.assignAll(list);
-      }
+      await Future.wait([
+        fetchCategories(), // Hàm này phải trả về Future
+        fetchProducts(), // Hàm này phải trả về Future
+      ]);
     } catch (e) {
-      print("Lỗi tải sản phẩm: $e");
+      print("Lỗi tải dữ liệu ban đầu: $e");
     } finally {
       isLoading(false);
     }
   }
 
-  void searchProducts(String query) {
-    if (query.isEmpty) {
+  Future<void> fetchCategories() async {
+    try {
+      var list = await ApiService.fetchCategories();
+      var allOption = CategoryModel(id: 'ALL', name: 'Tất cả');
+      categories.assignAll([allOption, ...list]);
+    } catch (e) {
+      print("Lỗi tải danh mục: $e");
+      // Fallback nếu lỗi: Vẫn hiện nút Tất cả
+      categories.assignAll([CategoryModel(id: 'ALL', name: 'Tất cả')]);
+    }
+  }
+
+  // SỬA: Đổi từ void -> Future<void>
+  Future<void> fetchProducts() async {
+    try {
+      var list = await ApiService.fetchProducts();
+      if (list.isNotEmpty) {
+        // Map trạng thái yêu thích
+        var mappedList = list.map((p) {
+          if (_favoriteIds.contains(p.id)) {
+            // Copy thủ công để gán isFavorite = true
+            return Product(
+              id: p.id,
+              name: p.name,
+              category: p.category,
+              price: p.price,
+              oldPrice: p.oldPrice,
+              imageUrl: p.imageUrl,
+              descriptions: p.descriptions,
+              soldCount: p.soldCount,
+              rating: p.rating,
+              isAvailable: p.isAvailable,
+              toppings: p.toppings,
+              isFavorite: true,
+            );
+          }
+          return p;
+        }).toList();
+
+        products.assignAll(mappedList);
+        // Lọc lại theo category đang chọn
+        filterByCategory(selectedCategoryId.value);
+      }
+    } catch (e) {
+      print("Lỗi tải sản phẩm: $e");
+    }
+  }
+
+  // Hàm lọc danh mục
+  void filterByCategory(String categoryId) {
+    selectedCategoryId.value = categoryId;
+    print("Filter clicked: $categoryId"); // Debug log
+
+    if (categoryId == 'ALL' || categoryId == 'Tất cả') {
       filteredProducts.assignAll(products);
     } else {
-      var result = products
-          .where((p) => p.name.toLowerCase().contains(query.toLowerCase()))
-          .toList();
+      var result = products.where((p) {
+        bool matchId = p.category == categoryId;
+
+        String catName = "";
+        try {
+          catName = categories.firstWhere((c) => c.id == categoryId).name;
+        } catch (_) {}
+
+        bool matchName = p.category.toLowerCase() == catName.toLowerCase();
+
+        return matchId || matchName;
+      }).toList();
+
       filteredProducts.assignAll(result);
     }
   }
 
-  // Lọc theo danh mục
-  void filterByCategory(String category) {
-    selectedCategory.value = category;
-    if (category == 'ALL') {
-      filteredProducts.assignAll(products);
+  void searchProducts(String query) {
+    if (query.isEmpty) {
+      filterByCategory(selectedCategoryId.value);
     } else {
-      // Logic lọc đơn giản theo tên hoặc category
-      var result = products.where((p) {
-        // Nếu bạn có trường categoryId hoặc categoryName chuẩn từ server thì so sánh ở đây
-        // Tạm thời so sánh theo tên category chứa trong tên sản phẩm hoặc trường category của model
-        return p.category == category || p.name.contains(category);
-      }).toList();
-      filteredProducts.assignAll(result);
+      filteredProducts.assignAll(products
+          .where((p) => p.name.toLowerCase().contains(query.toLowerCase()))
+          .toList());
+    }
+  }
+
+  // --- Hàm Thả Tim (Giữ nguyên logic cũ) ---
+  void toggleFavorite(String productId) {
+    final index = products.indexWhere((p) => p.id == productId);
+    if (index != -1) {
+      final old = products[index];
+      bool newStatus = !old.isFavorite;
+
+      if (newStatus) {
+        if (!_favoriteIds.contains(productId)) _favoriteIds.add(productId);
+      } else {
+        _favoriteIds.remove(productId);
+      }
+      _storage.write('favorites', _favoriteIds);
+
+      final newProduct = Product(
+        id: old.id,
+        name: old.name,
+        category: old.category,
+        price: old.price,
+        oldPrice: old.oldPrice,
+        imageUrl: old.imageUrl,
+        descriptions: old.descriptions,
+        soldCount: old.soldCount,
+        rating: old.rating,
+        isAvailable: old.isAvailable,
+        toppings: old.toppings,
+        isFavorite: newStatus,
+      );
+
+      products[index] = newProduct;
+
+      final filterIndex = filteredProducts.indexWhere((p) => p.id == productId);
+      if (filterIndex != -1) {
+        filteredProducts[filterIndex] = newProduct;
+      }
+
+      products.refresh();
+      filteredProducts.refresh();
     }
   }
 
   // ==================================================
-  // PHẦN 2: QUẢN LÝ GIỎ HÀNG (ĐÃ SỬA LỖI TÍNH TIỀN)
+  // PHẦN 2: QUẢN LÝ GIỎ HÀNG (GIỮ NGUYÊN)
   // ==================================================
   var shoppingItems = <ShoppingItem>[].obs;
   var totalPrice = 0.0.obs;
 
-  // --- 1. THÊM MỚI: Getter đếm tổng số lượng item để hiện Badge đỏ ---
   int get count => shoppingItems.fold(0, (sum, item) => sum + item.quantity);
 
-  // 4. Thêm vào giỏ hàng (Đã nâng cấp logic merge)
   void addToShopping(Product product,
       {List<OptionGroup> options = const [],
       String notes = '',
       int quantity = 1}) {
-    // Logic tìm sản phẩm trùng: Phải trùng cả ID lẫn Option
-    // (Tạm thời để đơn giản: Luôn thêm mới nếu có option khác nhau.
-    // Nếu muốn merge chính xác cần so sánh sâu list options).
-
-    // Cách đơn giản: Tìm item có cùng ID
-    final existingIndex =
-        shoppingItems.indexWhere((item) => item.product.id == product.id);
-
-    // Ở đây ta chấp nhận logic đơn giản: Nếu sản phẩm đã có trong giỏ (bất kể topping gì)
-    // thì ta coi như là dòng mới để tránh bug gộp nhầm topping.
-    // Hoặc bạn có thể dùng logic: Luôn add mới.
-
-    // SỬA ĐỔI: Luôn add dòng mới nếu có option, để tránh lỗi gộp Trà sữa (trân châu) vào Trà sữa (bánh flan)
-    // Trừ khi options rỗng và items trong giỏ cũng options rỗng.
-
     bool found = false;
     for (var item in shoppingItems) {
       if (item.product.id == product.id &&
@@ -127,12 +216,16 @@ class ShoppingController extends GetxController {
 
     shoppingItems.refresh();
     updateTotal();
+
+    if (!Get.isSnackbarOpen) {
+      Get.snackbar("Thành công", "Đã thêm ${product.name} vào giỏ",
+          duration: const Duration(seconds: 1),
+          snackPosition: SnackPosition.TOP);
+    }
   }
 
-  // Hàm phụ để so sánh 2 danh sách option (để biết có nên gộp dòng không)
   bool _areOptionsEqual(List<OptionGroup> list1, List<OptionGroup> list2) {
     if (list1.length != list2.length) return false;
-    // So sánh đơn giản: Convert sang String rồi so sánh
     String str1 = list1
         .map((g) =>
             g.options.where((o) => o.isSelected).map((o) => o.name).join())
@@ -144,36 +237,24 @@ class ShoppingController extends GetxController {
     return str1 == str2;
   }
 
-  // 5. Tính tổng tiền (ĐÃ SỬA: CỘNG CẢ TIỀN TOPPING)
   void updateTotal() {
     double total = 0.0;
     for (var item in shoppingItems) {
-      // Giá gốc
       double itemPrice = item.product.price;
-
-      // Cộng giá topping/options
       for (var group in item.selectedOptions) {
         for (var option in group.options) {
-          if (option.isSelected) {
-            itemPrice += option.price;
-          }
+          if (option.isSelected) itemPrice += option.price;
         }
       }
-
-      // Nhân số lượng
       double lineTotal = itemPrice * item.quantity;
-
-      // Trừ giảm giá (nếu có logic giảm giá)
       if (item.discountPercentage > 0) {
         lineTotal = lineTotal * (1 - item.discountPercentage / 100);
       }
-
       total += lineTotal;
     }
     totalPrice.value = total;
   }
 
-  // 6. Giảm số lượng
   void decreaseQuantity(ShoppingItem item) {
     final index = shoppingItems.indexOf(item);
     if (index != -1) {
@@ -187,16 +268,29 @@ class ShoppingController extends GetxController {
     }
   }
 
-  // 7. Xóa khỏi giỏ
   void removeFromShopping(ShoppingItem item) {
     shoppingItems.remove(item);
     shoppingItems.refresh();
     updateTotal();
   }
 
-  // 8. Xóa sạch giỏ hàng
   void clearShopping() {
     shoppingItems.clear();
     totalPrice.value = 0;
+  }
+
+  String getOptionsString(List<OptionGroup> groups) {
+    List<String> selectedDetails = [];
+
+    for (var group in groups) {
+      for (var option in group.options) {
+        if (option.isSelected) {
+          // Chỉ lấy tên option, hoặc kèm giá nếu muốn
+          // Ví dụ: "Size L" hoặc "Trân châu đen (+5k)"
+          selectedDetails.add(option.name);
+        }
+      }
+    }
+    return selectedDetails.join(', '); // Nối lại bằng dấu phẩy
   }
 }

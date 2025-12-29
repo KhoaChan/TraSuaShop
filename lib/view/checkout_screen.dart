@@ -9,7 +9,7 @@ import 'package:milktea_shop/features/checkout/widgets/address_card.dart';
 import 'package:milktea_shop/features/checkout/widgets/order_summary_card.dart';
 import 'package:milktea_shop/features/checkout/widgets/payment_method_card.dart';
 import 'package:milktea_shop/features/checkout/widgets/checkout_bottom_bar.dart';
-import 'package:milktea_shop/features/shipping%20address/repositories/address_repository.dart';
+import 'package:milktea_shop/features/shipping_address/repositories/address_repository.dart';
 
 class CheckoutScreen extends StatefulWidget {
   const CheckoutScreen({super.key});

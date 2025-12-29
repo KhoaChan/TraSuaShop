@@ -1,14 +1,21 @@
 import 'package:get/get.dart';
 import 'package:milktea_shop/models/shopping_item_model.dart';
+import 'package:milktea_shop/controllers/user_controller.dart';
 import 'package:milktea_shop/models/order_model.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:milktea_shop/controllers/user_controller.dart'; 
+import 'package:flutter/material.dart';
+
 class OrderController extends GetxController {
   final isLoading = false.obs;
 
+  // Danh sách lịch sử đơn hàng
+  var myOrders = <OrderModel>[].obs;
+
+  // URL API Backend (Lưu ý: đổi IP nếu chạy máy thật/máy ảo khác)
+  static const String baseUrl = 'http://10.0.2.2:5001/api/orders';
+
+  // --- 1. TẠO ĐƠN HÀNG ---
   Future<bool> createOrder({
     required String customerName,
     required String customerPhone,
@@ -20,12 +27,11 @@ class OrderController extends GetxController {
     try {
       isLoading.value = true;
 
-      // <--- 2. Lấy Token từ UserController để xác thực ---
+      // Lấy token từ UserController (Lúc này đã hoạt động tốt)
       final UserController userController = Get.find<UserController>();
-      final String token = userController.token.value;
-      // --------------------------------------------------
+      String token = userController.token.value;
 
-      // Chuẩn bị dữ liệu gửi lên backend
+      // Chuẩn bị dữ liệu
       final orderData = {
         'customerName': customerName,
         'phone': customerPhone,
@@ -57,157 +63,77 @@ class OrderController extends GetxController {
         'status': 'Pending',
       };
 
-      print('DEBUG: Sending order data: ${jsonEncode(orderData)}');
-
-      // <--- 3. Tạo Header có chứa Token ---
-      Map<String, String> headers = {
-        'Content-Type': 'application/json',
-      };
-      if (token.isNotEmpty) {
-        headers['Authorization'] = 'Bearer $token';
-      }
-      // ------------------------------------
-
+      // Gửi request POST kèm Token
       final response = await http.post(
-        Uri.parse('http://10.0.2.2:5001/api/orders'),
-        headers: headers, // Truyền headers đã có token
+        Uri.parse(baseUrl),
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $token',
+        },
         body: jsonEncode(orderData),
       );
 
-      print('DEBUG: Response status: ${response.statusCode}');
-
       if (response.statusCode == 201 || response.statusCode == 200) {
-        print('DEBUG: Order created successfully!');
-
-        // Lưu đơn hàng vào Firestore (Backup)
-        await _saveOrderToFirestore(
-          customerName: customerName,
-          customerPhone: customerPhone,
-          customerAddress: customerAddress,
-          items: items,
-          totalPrice: totalPrice,
-          notes: notes,
-        );
-
+        Get.snackbar('Thành công', 'Đặt hàng thành công!',
+            backgroundColor: Colors.green, colorText: Colors.white);
         return true;
       } else {
-        print(
-            'DEBUG: Order creation failed with status ${response.statusCode}');
-        print('DEBUG: Response body: ${response.body}');
-        Get.snackbar('Lỗi', 'Server từ chối: ${response.body}');
+        final errorMsg =
+            jsonDecode(response.body)['message'] ?? 'Có lỗi xảy ra';
+        Get.snackbar('Đặt hàng thất bại', errorMsg,
+            backgroundColor: Colors.red,
+            colorText: Colors.white,
+            snackPosition: SnackPosition.BOTTOM);
         return false;
       }
     } catch (e) {
-      print('DEBUG: Exception caught: $e');
-      Get.snackbar('Lỗi', 'Lỗi kết nối: $e');
+      Get.snackbar(
+          'Lỗi kết nối', 'Không thể kết nối tới máy chủ. Vui lòng thử lại.',
+          backgroundColor: Colors.red,
+          colorText: Colors.white,
+          snackPosition: SnackPosition.BOTTOM);
       return false;
     } finally {
       isLoading.value = false;
     }
   }
 
-  // ✅ Lưu đơn hàng vào Firestore
-  Future<void> _saveOrderToFirestore({
-    required String customerName,
-    required String customerPhone,
-    required String customerAddress,
-    required List<ShoppingItemModel> items,
-    required double totalPrice,
-    required String notes,
-  }) async {
+  // LẤY LỊCH SỬ ĐƠN HÀNG (THEO USER TOKEN) ---
+
+  Future<void> fetchMyOrders() async {
     try {
-      final user = FirebaseAuth.instance.currentUser;
-      if (user == null) return;
+      isLoading.value = true;
 
-      // Chuyển đổi items thành OrderItem
-      final orderItems = items.map((item) {
-        final List<SelectedOption> selectedOptionsList = [];
-        for (var group in item.selectedOptions) {
-          final selectedOpts = group.options
-              .where((opt) => opt.isSelected)
-              .map((opt) => SelectedOption(
-                    group: group.title,
-                    name: opt.name,
-                    price: opt.price,
-                  ))
-              .toList();
-          selectedOptionsList.addAll(selectedOpts);
-        }
+      final UserController userController = Get.find<UserController>();
+      String token = userController.token.value;
 
-        return OrderItem(
-          productId: item.product.id,
-          productName: item.product.name,
-          quantity: item.quantity,
-          price: item.product.price,
-          selectedOptions: selectedOptionsList,
-          notes: item.notes,
-        );
-      }).toList();
+      if (token.isEmpty) {
+        print("Lỗi: Token trống, không thể lấy lịch sử");
+        return;
+      }
 
-      // Tạo đơn hàng
-      final order = OrderModel(
-        id: DateTime.now().millisecondsSinceEpoch.toString(),
-        customerName: customerName,
-        customerPhone: customerPhone,
-        customerAddress: customerAddress,
-        items: orderItems,
-        totalAmount: totalPrice,
-        status: 'Pending',
-        createdAt: DateTime.now(),
-        notes: notes,
+      final response = await http.get(
+        Uri.parse('$baseUrl/my-orders'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $token',
+        },
       );
 
-      // Lưu vào Firestore
-      await FirebaseFirestore.instance
-          .collection('users')
-          .doc(user.uid)
-          .collection('orders')
-          .doc(order.id)
-          .set(order.toJson());
-
-      print('DEBUG: Order saved to Firestore successfully!');
+      if (response.statusCode == 200) {
+        List<dynamic> body = jsonDecode(response.body);
+        // Map dữ liệu từ JSON sang Model
+        myOrders.value = body.map((item) => OrderModel.fromJson(item)).toList();
+      } else {
+        print('Lỗi Server: ${response.statusCode} - ${response.body}');
+        Get.snackbar(
+            'Lỗi', 'Không tải được lịch sử đơn hàng: ${response.statusCode}');
+      }
     } catch (e) {
-      print('DEBUG: Error saving order to Firestore: $e');
+      print('Exception: $e');
+      Get.snackbar('Lỗi', 'Lỗi kết nối khi tải lịch sử');
+    } finally {
+      isLoading.value = false;
     }
-  }
-
-  // ✅ Lấy lịch sử đơn hàng từ Firestore
-  Future<List<OrderModel>> getOrderHistory() async {
-    try {
-      final user = FirebaseAuth.instance.currentUser;
-      if (user == null) return [];
-
-      final snapshot = await FirebaseFirestore.instance
-          .collection('users')
-          .doc(user.uid)
-          .collection('orders')
-          .orderBy('createdAt', descending: true)
-          .get();
-
-      return snapshot.docs
-          .map((doc) => OrderModel.fromJson(doc.data()))
-          .toList();
-    } catch (e) {
-      print('DEBUG: Error getting order history: $e');
-      return [];
-    }
-  }
-
-  // ✅ Lấy stream lịch sử đơn hàng (real-time)
-  Stream<List<OrderModel>> getOrderHistoryStream() {
-    final user = FirebaseAuth.instance.currentUser;
-    if (user == null) {
-      return Stream.value([]);
-    }
-
-    return FirebaseFirestore.instance
-        .collection('users')
-        .doc(user.uid)
-        .collection('orders')
-        .orderBy('createdAt', descending: true)
-        .snapshots()
-        .map((snapshot) => snapshot.docs
-            .map((doc) => OrderModel.fromJson(doc.data())) // Sửa lỗi cast map
-            .toList());
   }
 }
