@@ -16,7 +16,6 @@ class AdminEditProductScreen extends StatefulWidget {
 class _AdminEditProductScreenState extends State<AdminEditProductScreen> {
   final UserController userController = Get.find<UserController>();
   final _formKey = GlobalKey<FormState>();
-  final UserController userController = Get.find<UserController>();
 
   // Controllers cho thông tin cơ bản
   final _nameController = TextEditingController();
@@ -126,8 +125,6 @@ class _AdminEditProductScreenState extends State<AdminEditProductScreen> {
 
     final productService = ProductService();
     bool success;
-    final token = userController.token.value;
-
     final token = userController.token.value;
 
     try {
