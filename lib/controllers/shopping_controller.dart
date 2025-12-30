@@ -1,15 +1,17 @@
 import 'package:get/get.dart';
+import 'package:get_storage/get_storage.dart';
 import 'package:milktea_shop/models/product.dart';
+import 'package:milktea_shop/models/category_model.dart';
 import 'package:milktea_shop/models/item_option.dart';
 import '../services/api_service.dart';
+import 'package:milktea_shop/models/shopping_item_model.dart';
 
-// Model phụ cho giỏ hàng (Lưu sản phẩm + số lượng + options + notes)
 class ShoppingItem {
   final Product product;
   int quantity;
   List<OptionGroup> selectedOptions;
   String notes;
-  double discountPercentage; // Lưu phần trăm giảm giá (0 hoặc 15)
+  double discountPercentage;
 
   ShoppingItem({
     required this.product,
@@ -22,102 +24,139 @@ class ShoppingItem {
 
 class ShoppingController extends GetxController {
   // ==================================================
-  // PHẦN 1: QUẢN LÝ DANH SÁCH SẢN PHẨM (TÌM KIẾM, TIM)
+  // PHẦN 1: QUẢN LÝ DANH SÁCH SẢN PHẨM
   // ==================================================
-  var products = <Product>[].obs; // Danh sách gốc (Tất cả sp từ API)
-  var filteredProducts =
-      <Product>[].obs; // Danh sách hiển thị (Đã lọc theo từ khóa)
-  var isLoading = true.obs; // Trạng thái đang tải
-  var selectedCategory = 'ALL'.obs; // Danh mục đã chọn (mặc định là ALL)
+  var products = <Product>[].obs;
+  var filteredProducts = <Product>[].obs;
+  var isLoading = true.obs;
+
+  // SỬA: Dùng selectedCategoryId thay vì selectedCategory
+  var selectedCategoryId = 'ALL'.obs;
+  var categories = <CategoryModel>[].obs;
+  var shoppingItems = <ShoppingItemModel>[].obs;
+
+  final _storage = GetStorage();
+  List<dynamic> _favoriteIds = [];
 
   @override
   void onInit() {
     super.onInit();
-    fetchProducts(); // Tự động tải dữ liệu khi App mở
+    _favoriteIds = _storage.read<List>('favorites') ?? [];
+    fetchInitialData();
   }
 
-  // 1. Tải danh sách từ API
-  void fetchProducts() async {
+  // SỬA: Hàm này gọi Future.wait, nên các hàm con PHẢI trả về Future
+  void fetchInitialData() async {
+    isLoading(true);
     try {
-      isLoading(true);
-      var list = await ApiService.fetchProducts();
-      if (list.isNotEmpty) {
-        products.assignAll(list);
-        filteredProducts
-            .assignAll(list); // Ban đầu chưa tìm kiếm gì thì hiện tất cả
-      }
+      await Future.wait([
+        fetchCategories(), // Hàm này phải trả về Future
+        fetchProducts(), // Hàm này phải trả về Future
+      ]);
+    } catch (e) {
+      print("Lỗi tải dữ liệu ban đầu: $e");
     } finally {
       isLoading(false);
     }
   }
 
-  // 2. Hàm Tìm kiếm (Gọi mỗi khi gõ chữ vào thanh tìm kiếm)
-  void searchProducts(String query) {
-    if (query.isEmpty) {
-      // Nếu xóa hết chữ -> Hiện lại toàn bộ
+  Future<void> fetchCategories() async {
+    try {
+      var list = await ApiService.fetchCategories();
+      var allOption = CategoryModel(id: 'ALL', name: 'Tất cả');
+      categories.assignAll([allOption, ...list]);
+    } catch (e) {
+      print("Lỗi tải danh mục: $e");
+      // Fallback nếu lỗi: Vẫn hiện nút Tất cả
+      categories.assignAll([CategoryModel(id: 'ALL', name: 'Tất cả')]);
+    }
+  }
+
+  // SỬA: Đổi từ void -> Future<void>
+  Future<void> fetchProducts() async {
+    try {
+      var list = await ApiService.fetchProducts();
+      if (list.isNotEmpty) {
+        // Map trạng thái yêu thích
+        var mappedList = list.map((p) {
+          if (_favoriteIds.contains(p.id)) {
+            // Copy thủ công để gán isFavorite = true
+            return Product(
+              id: p.id,
+              name: p.name,
+              category: p.category,
+              price: p.price,
+              oldPrice: p.oldPrice,
+              imageUrl: p.imageUrl,
+              descriptions: p.descriptions,
+              soldCount: p.soldCount,
+              rating: p.rating,
+              isAvailable: p.isAvailable,
+              toppings: p.toppings,
+              isFavorite: true,
+            );
+          }
+          return p;
+        }).toList();
+
+        products.assignAll(mappedList);
+        // Lọc lại theo category đang chọn
+        filterByCategory(selectedCategoryId.value);
+      }
+    } catch (e) {
+      print("Lỗi tải sản phẩm: $e");
+    }
+  }
+
+  // Hàm lọc danh mục
+  void filterByCategory(String categoryId) {
+    selectedCategoryId.value = categoryId;
+    print("Filter clicked: $categoryId"); // Debug log
+
+    if (categoryId == 'ALL' || categoryId == 'Tất cả') {
       filteredProducts.assignAll(products);
     } else {
-      // Lọc danh sách theo tên (không phân biệt hoa thường)
-      var result = products
-          .where((p) => p.name.toLowerCase().contains(query.toLowerCase()))
-          .toList();
-      filteredProducts.assignAll(result);
-    }
-  }
-
-  // 2.5. Hàm lọc theo danh mục
-  void filterByCategory(String category) {
-    selectedCategory.value = category;
-
-    if (category == 'ALL') {
-      // Hiển thị tất cả sản phẩm
-      filteredProducts.assignAll(products);
-    } else if (category == 'Trà sữa') {
-      // Chỉ hiển thị sản phẩm có tên chứa "trà sữa"
-      var result = products
-          .where((p) => p.name.toLowerCase().contains('trà sữa'))
-          .toList();
-      filteredProducts.assignAll(result);
-    } else if (category == 'Trà trái cây') {
-      // Hiển thị sản phẩm liên quan tới hoa quả
-      var fruitKeywords = [
-        'dâu', // Dâu
-        'đào', // Đào
-        'dưa lưới', // Dưa lưới
-        'cam', // Cam
-        'chanh', // Chanh
-        'lemon', // Lemon
-        'strawberry', // Strawberry (tiếng Anh)
-        'mango', // Mango
-        'peach', // Peach
-        'melon', // Melon
-        'passion', // Passion fruit
-        'kiwi', // Kiwi
-        'táo', // Táo
-        'bưởi', // Bưởi
-        'pomelo', // Pomelo
-      ];
       var result = products.where((p) {
-        String nameLower = p.name.toLowerCase();
-        return fruitKeywords.any((keyword) => nameLower.contains(keyword));
+        bool matchId = p.category == categoryId;
+
+        String catName = "";
+        try {
+          catName = categories.firstWhere((c) => c.id == categoryId).name;
+        } catch (_) {}
+
+        bool matchName = p.category.toLowerCase() == catName.toLowerCase();
+
+        return matchId || matchName;
       }).toList();
-      filteredProducts.assignAll(result);
-    } else if (category == 'Hồng trà') {
-      // Chỉ hiển thị sản phẩm có tên chứa "hồng trà"
-      var result = products
-          .where((p) => p.name.toLowerCase().contains('hồng trà'))
-          .toList();
+
       filteredProducts.assignAll(result);
     }
   }
 
-  // 3. Hàm Yêu thích (Thả tim)
+  void searchProducts(String query) {
+    if (query.isEmpty) {
+      filterByCategory(selectedCategoryId.value);
+    } else {
+      filteredProducts.assignAll(products
+          .where((p) => p.name.toLowerCase().contains(query.toLowerCase()))
+          .toList());
+    }
+  }
+
+  // --- Hàm Thả Tim (Giữ nguyên logic cũ) ---
   void toggleFavorite(String productId) {
     final index = products.indexWhere((p) => p.id == productId);
     if (index != -1) {
       final old = products[index];
+      bool newStatus = !old.isFavorite;
 
-      // Tạo bản sao sản phẩm mới với trạng thái tim bị đảo ngược
+      if (newStatus) {
+        if (!_favoriteIds.contains(productId)) _favoriteIds.add(productId);
+      } else {
+        _favoriteIds.remove(productId);
+      }
+      _storage.write('favorites', _favoriteIds);
+
       final newProduct = Product(
         id: old.id,
         name: old.name,
@@ -128,110 +167,149 @@ class ShoppingController extends GetxController {
         descriptions: old.descriptions,
         soldCount: old.soldCount,
         rating: old.rating,
-        isFavorite: !old.isFavorite, // <-- Đảo ngược trạng thái ở đây
+        isAvailable: old.isAvailable,
+        toppings: old.toppings,
+        isFavorite: newStatus,
       );
 
-      // Cập nhật vào danh sách gốc
       products[index] = newProduct;
 
-      // Cập nhật vào danh sách đang hiển thị (để UI thay đổi ngay lập tức)
       final filterIndex = filteredProducts.indexWhere((p) => p.id == productId);
       if (filterIndex != -1) {
         filteredProducts[filterIndex] = newProduct;
       }
 
-      // Bắt buộc gọi refresh để UI vẽ lại
       products.refresh();
       filteredProducts.refresh();
     }
   }
 
-  // ... (Dán tiếp Phần 2 vào ngay dưới dòng này)
   // ==================================================
-  // PHẦN 2: QUẢN LÝ GIỎ HÀNG (ADD, REMOVE, TOTAL...)
+  // PHẦN 2: QUẢN LÝ GIỎ HÀNG (GIỮ NGUYÊN)
   // ==================================================
-  var shoppingItems = <ShoppingItem>[].obs;
   var totalPrice = 0.0.obs;
 
-  // 4. Thêm vào giỏ hàng
-  void addToShopping(Product product,
-      {List<OptionGroup> options = const [],
-      String notes = '',
-      int quantity = 1}) {
-    // Tính phần trăm giảm giá (15% nếu quantity > 20)
-    double discountPercentage = quantity > 20 ? 15 : 0;
+  int get count => shoppingItems.fold(0, (sum, item) => sum + item.quantity);
 
-    // Kiểm tra xem sản phẩm này đã có trong giỏ chưa
-    final existing =
-        shoppingItems.firstWhereOrNull((item) => item.product.id == product.id);
-
-    if (existing != null) {
-      existing.quantity += quantity; // Có rồi thì tăng số lượng
-      // Cập nhật lại discount nếu tổng quantity > 20
-      existing.discountPercentage = existing.quantity > 20 ? 15 : 0;
-    } else {
-      shoppingItems.add(
-        ShoppingItem(
-          product: product,
-          quantity: quantity,
-          selectedOptions: options,
-          notes: notes,
-          discountPercentage: discountPercentage,
-        ),
-      );
-    }
-    shoppingItems.refresh(); // Cập nhật UI giỏ hàng
-    updateTotal(); // Tính lại tổng tiền
-
-    // Hiện thông báo nhỏ (chỉ hiện nếu chưa có thông báo nào đang chạy)
-    if (!Get.isSnackbarOpen) {
-      Get.snackbar("Thành công", "Đã thêm ${product.name} vào giỏ",
-          duration: const Duration(seconds: 1),
-          snackPosition: SnackPosition.TOP);
-    }
-  }
-
-  // 5. Tính tổng tiền (với giảm giá nếu có)
-  void updateTotal() {
+  void _calculateTotalPrice() {
     double total = 0.0;
+
     for (var item in shoppingItems) {
-      double itemTotal = item.product.price * item.quantity;
-      // Áp dụng giảm giá nếu có
-      if (item.discountPercentage > 0) {
-        itemTotal = itemTotal * (1 - item.discountPercentage / 100);
+      double itemOnePrice = item.product.price; // Giá gốc
+
+      // Cộng thêm giá các Option (Topping, Size...) đã chọn
+      for (var group in item.selectedOptions) {
+        for (var option in group.options) {
+          if (option.isSelected) {
+            itemOnePrice += option.price;
+          }
+        }
       }
-      total += itemTotal;
+
+      // Cộng vào tổng: Giá 1 ly (đã kèm topping) * Số lượng
+      total += itemOnePrice * item.quantity;
     }
+
+    // Cập nhật biến quan sát (Obs) để UI tự nhảy số
     totalPrice.value = total;
   }
 
-  // 6. Giảm số lượng (Nút trừ trong giỏ hàng)
-  void decreaseQuantity(ShoppingItem item) {
-    final index = shoppingItems.indexOf(item);
-    if (index != -1) {
-      if (shoppingItems[index].quantity > 1) {
-        shoppingItems[index].quantity--; // Giảm 1
-        // Cập nhật discount nếu quantity <= 20
-        shoppingItems[index].discountPercentage =
-            shoppingItems[index].quantity > 20 ? 15 : 0;
-      } else {
-        shoppingItems.removeAt(index); // Hết số lượng thì xóa luôn
-      }
-      shoppingItems.refresh();
-      updateTotal();
+  void addToShopping(Product product,
+      {List<OptionGroup>? options, String notes = '', int quantity = 1}) {
+    // Tìm xem trong giỏ đã có món nào Y HỆT chưa (Cùng ID + Cùng Options)
+    var existingItem = shoppingItems.firstWhereOrNull((item) {
+      bool isSameProduct = item.product.id == product.id;
+      // Hàm so sánh Option tự viết (Xem bên dưới)
+      bool isSameOptions = _compareOptions(item.selectedOptions, options ?? []);
+      return isSameProduct && isSameOptions;
+    });
+
+    if (existingItem != null) {
+      // Nếu đã có món y hệt -> Chỉ tăng số lượng
+      existingItem.quantity += quantity;
+      shoppingItems.refresh(); // Cập nhật UI
+    } else {
+      // Nếu khác Option -> Thêm dòng mới
+      // Phải clone options để tránh tham chiếu biến
+      shoppingItems.add(ShoppingItemModel(
+        product: product,
+        quantity: quantity,
+        selectedOptions: options ?? [], // Lưu option vào model
+        notes: notes,
+      ));
     }
+
+    // Tính lại tổng tiền ngay
+    _calculateTotalPrice();
   }
 
-  // 7. Xóa hẳn khỏi giỏ hàng (Nút thùng rác)
-  void removeFromShopping(ShoppingItem item) {
+// 2. Hàm tăng số lượng (Dùng cho nút + ở CartScreen)
+  void increaseQuantity(ShoppingItemModel item) {
+    item.quantity++;
+    shoppingItems.refresh();
+    _calculateTotalPrice();
+  }
+
+  // 3. Hàm giảm số lượng
+  void decreaseQuantity(ShoppingItemModel item) {
+    if (item.quantity > 1) {
+      item.quantity--;
+    } else {
+      shoppingItems.remove(item);
+    }
+    shoppingItems.refresh();
+    _calculateTotalPrice();
+  }
+
+  removeShoppingItem(ShoppingItemModel item) {
     shoppingItems.remove(item);
     shoppingItems.refresh();
-    updateTotal();
+    _calculateTotalPrice();
   }
 
-  // 8. Xóa sạch giỏ hàng (Sau khi thanh toán xong)
+  // 4. Hàm so sánh Option (Helper)
+  bool _compareOptions(List<dynamic> list1, List<dynamic> list2) {
+    if (list1.length != list2.length) return false;
+
+    // Gom tất cả tên option đã chọn của list 1 vào 1 Set
+    Set<String> selectedNames1 = {};
+    for (var group in list1) {
+      for (var opt in group.options) {
+        if (opt.isSelected) selectedNames1.add(opt.name);
+      }
+    }
+
+    // Gom tất cả tên option đã chọn của list 2 vào 1 Set
+    Set<String> selectedNames2 = {};
+    for (var group in list2) {
+      for (var opt in group.options) {
+        if (opt.isSelected) selectedNames2.add(opt.name);
+      }
+    }
+
+    // So sánh 2 Set có giống nhau hoàn toàn không
+    return selectedNames1.length == selectedNames2.length &&
+        selectedNames1.containsAll(selectedNames2);
+  }
+
+  // 5. Hàm xóa sạch giỏ hàng (Dùng khi Đăng xuất)
   void clearShopping() {
     shoppingItems.clear();
-    totalPrice.value = 0;
+    totalPrice.value = 0.0;
   }
-} // <-- Dấu ngoặc đóng class ShoppingController
+
+  String getOptionsString(List<OptionGroup> groups) {
+    List<String> selectedDetails = [];
+
+    for (var group in groups) {
+      for (var option in group.options) {
+        if (option.isSelected) {
+          // Chỉ lấy tên option, hoặc kèm giá nếu muốn
+          // Ví dụ: "Size L" hoặc "Trân châu đen (+5k)"
+          selectedDetails.add(option.name);
+        }
+      }
+    }
+    return selectedDetails.join(', '); // Nối lại bằng dấu phẩy
+  }
+}

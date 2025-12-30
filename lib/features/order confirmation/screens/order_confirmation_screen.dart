@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:lottie/lottie.dart';
+import 'package:milktea_shop/features/order_history/screen/order_history_screen.dart';
 import 'package:milktea_shop/utils/app_textstyles.dart';
 import 'package:milktea_shop/utils/number_formatter.dart';
 import 'package:milktea_shop/view/main_screen.dart';
@@ -97,8 +98,7 @@ class _OrderConfirmationScreenState extends State<OrderConfirmationScreen> {
               ),
               ElevatedButton(
                 onPressed: () {
-                  // Đi đến trang lịch sử đơn hàng
-                  Get.back();
+                  Get.off(() => const OrderHistoryScreen());
                 },
                 style: ElevatedButton.styleFrom(
                     backgroundColor: Theme.of(context).primaryColor,

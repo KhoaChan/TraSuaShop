@@ -5,7 +5,7 @@ class OrderModel {
   final String customerAddress;
   final List<OrderItem> items;
   final double totalAmount;
-  final String status; // Pending, Processing, Delivered, Cancelled
+  final String status;
   final DateTime createdAt;
   final String notes;
 
@@ -21,13 +21,12 @@ class OrderModel {
     this.notes = '',
   });
 
-  // Chuyển đổi từ JSON (từ Firestore)
   factory OrderModel.fromJson(Map<String, dynamic> json) {
     return OrderModel(
-      id: json['id'] ?? '',
-      customerName: json['customerName'] ?? '',
-      customerPhone: json['customerPhone'] ?? '',
-      customerAddress: json['customerAddress'] ?? '',
+      id: json['_id'] ?? json['id'] ?? '',
+      customerName: json['customerName'] ?? 'Khách lẻ',
+      customerPhone: json['phone'] ?? json['customerPhone'] ?? '',
+      customerAddress: json['address'] ?? json['customerAddress'] ?? '',
       items: (json['items'] as List<dynamic>?)
               ?.map((item) => OrderItem.fromJson(item))
               .toList() ??
@@ -40,21 +39,6 @@ class OrderModel {
       notes: json['notes'] ?? '',
     );
   }
-
-  // Chuyển đổi thành JSON (để lưu vào Firestore)
-  Map<String, dynamic> toJson() {
-    return {
-      'id': id,
-      'customerName': customerName,
-      'customerPhone': customerPhone,
-      'customerAddress': customerAddress,
-      'items': items.map((item) => item.toJson()).toList(),
-      'totalAmount': totalAmount,
-      'status': status,
-      'createdAt': createdAt.toIso8601String(),
-      'notes': notes,
-    };
-  }
 }
 
 class OrderItem {
@@ -62,7 +46,7 @@ class OrderItem {
   final String productName;
   final int quantity;
   final double price;
-  final List<SelectedOption> selectedOptions;
+  final String options; // Luôn luôn là String để hiển thị
   final String notes;
 
   OrderItem({
@@ -70,64 +54,46 @@ class OrderItem {
     required this.productName,
     required this.quantity,
     required this.price,
-    required this.selectedOptions,
+    required this.options,
     this.notes = '',
   });
 
-  // Chuyển đổi từ JSON
   factory OrderItem.fromJson(Map<String, dynamic> json) {
+    // --- LOGIC XỬ LÝ ĐA NĂNG ĐỂ BẮT MỌI KIỂU DỮ LIỆU ---
+    String parsedOptions = '';
+
+    try {
+      var rawOptions = json['options'];
+
+      if (rawOptions == null) {
+        parsedOptions = '';
+      }
+      // Trường hợp 1: Nó là String (Dữ liệu mới)
+      else if (rawOptions is String) {
+        parsedOptions = rawOptions;
+      }
+      // Trường hợp 2: Nó là List (Dữ liệu cũ hoặc do format lạ)
+      else if (rawOptions is List) {
+        // Thử ép kiểu từng phần tử thành String và nối lại
+        parsedOptions = rawOptions.map((e) => e.toString()).join(', ');
+      }
+      // Trường hợp 3: Nó là Map (Lỗi cấu trúc)
+      else {
+        parsedOptions = rawOptions.toString();
+      }
+    } catch (e) {
+      print("Lỗi parse options: $e");
+      parsedOptions = '';
+    }
+    // ---------------------------------------------------
+
     return OrderItem(
       productId: json['productId'] ?? json['product'] ?? '',
-      productName: json['productName'] ?? json['name'] ?? '',
+      productName: json['productName'] ?? json['name'] ?? 'Sản phẩm',
       quantity: json['quantity'] ?? 0,
       price: (json['price'] ?? 0).toDouble(),
-      selectedOptions: (json['selectedOptions'] as List<dynamic>?)
-              ?.map((opt) => SelectedOption.fromJson(opt))
-              .toList() ??
-          [],
-      notes: json['notes'] ?? '',
+      options: parsedOptions, // Gán kết quả đã xử lý vào đây
+      notes: json['notes'] ?? json['note'] ?? '',
     );
-  }
-
-  // Chuyển đổi thành JSON
-  Map<String, dynamic> toJson() {
-    return {
-      'productId': productId,
-      'productName': productName,
-      'quantity': quantity,
-      'price': price,
-      'selectedOptions': selectedOptions.map((opt) => opt.toJson()).toList(),
-      'notes': notes,
-    };
-  }
-}
-
-class SelectedOption {
-  final String group;
-  final String name;
-  final double price;
-
-  SelectedOption({
-    required this.group,
-    required this.name,
-    this.price = 0,
-  });
-
-  // Chuyển đổi từ JSON
-  factory SelectedOption.fromJson(Map<String, dynamic> json) {
-    return SelectedOption(
-      group: json['group'] ?? '',
-      name: json['name'] ?? '',
-      price: (json['price'] ?? 0).toDouble(),
-    );
-  }
-
-  // Chuyển đổi thành JSON
-  Map<String, dynamic> toJson() {
-    return {
-      'group': group,
-      'name': name,
-      'price': price,
-    };
   }
 }

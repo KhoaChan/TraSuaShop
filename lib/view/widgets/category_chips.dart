@@ -3,83 +3,69 @@ import 'package:get/get.dart';
 import 'package:milktea_shop/controllers/shopping_controller.dart';
 import 'package:milktea_shop/utils/app_textstyles.dart';
 
-class CategoryChips extends StatefulWidget {
+class CategoryChips extends StatelessWidget {
   const CategoryChips({super.key});
 
   @override
-  State<CategoryChips> createState() => _CategoryChipsState();
-}
-
-class _CategoryChipsState extends State<CategoryChips> {
-  int selectedIndex = 0;
-  final categories = ['ALL', 'Trà sữa', 'Trà trái cây', 'Hồng trà'];
-  @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final shoppingController = Get.find<ShoppingController>();
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Row(
-        children: List.generate(
-          categories.length,
-          (index) => Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 300),
-              curve: Curves.easeOut,
-              child: ChoiceChip(
+    // Sử dụng Obx để tự động cập nhật khi danh sách danh mục tải xong
+    return SizedBox(
+      height: 60,
+      child: Obx(() {
+        final categories = shoppingController.categories;
+
+        if (categories.isEmpty) {
+          return const SizedBox.shrink();
+        }
+
+        return ListView.separated(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          scrollDirection: Axis.horizontal,
+          itemCount: categories.length,
+          separatorBuilder: (_, __) => const SizedBox(width: 12),
+          itemBuilder: (context, index) {
+            final category = categories[index];
+
+            return Obx(() {
+              final isSelected =
+                  shoppingController.selectedCategoryId.value == category.id;
+
+              return ChoiceChip(
                 label: Text(
-                  categories[index],
+                  category.name, // Hiển thị Tên
                   style: AppTextstyles.withColor(
-                      selectedIndex == index
-                          ? AppTextstyles.withWeight(
-                              AppTextstyles.bodySmall, FontWeight.w600)
-                          : AppTextstyles.bodySmall,
-                      selectedIndex == index
-                          ? Colors.white
-                          : isDark
-                              ? Colors.grey[300]!
-                              : Colors.grey[600]!),
+                    isSelected
+                        ? AppTextstyles.withWeight(
+                            AppTextstyles.bodySmall, FontWeight.w600)
+                        : AppTextstyles.bodySmall,
+                    isSelected
+                        ? Colors.white
+                        : isDark
+                            ? Colors.grey[300]!
+                            : Colors.grey[600]!,
+                  ),
                 ),
-                selected: selectedIndex == index,
+                selected: isSelected,
                 onSelected: (bool selected) {
-                  setState(() {
-                    selectedIndex = selected ? index : selectedIndex;
-                  });
-                  // Gọi hàm lọc theo danh mục
-                  shoppingController.filterByCategory(categories[index]);
+                  if (selected) {
+                    shoppingController.filterByCategory(category.id);
+                  }
                 },
                 selectedColor: Theme.of(context).primaryColor,
-                backgroundColor: isDark ? Colors.grey[800] : Colors.grey[100],
+                backgroundColor: isDark ? Colors.grey[800] : Colors.grey[200],
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(20),
+                  side: BorderSide.none,
                 ),
-                elevation: selectedIndex == index ? 2 : 0,
-                pressElevation: 0,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
-                ),
-                labelPadding: const EdgeInsets.symmetric(
-                  horizontal: 4,
-                  vertical: 1,
-                ),
-                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                side: BorderSide(
-                  color: selectedIndex == index
-                      ? Colors.transparent
-                      : isDark
-                          ? Colors.grey[700]!
-                          : Colors.grey[300]!,
-                  width: 1,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
+                showCheckmark: false,
+              );
+            });
+          },
+        );
+      }),
     );
   }
 }

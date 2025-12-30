@@ -1,19 +1,19 @@
+// lib/models/shopping_item_model.dart
 import 'package:milktea_shop/models/product.dart';
-import 'package:milktea_shop/models/item_option.dart';
+import 'package:milktea_shop/models/item_option.dart'; // Import OptionGroup
 
 class ShoppingItemModel {
   final Product product;
-  final int quantity;
-  final List<OptionGroup> selectedOptions;
-  final String notes;
+  int quantity;
+  List<OptionGroup> selectedOptions; // Danh sách Option
+  String notes;
+  double discountPercentage;
 
   ShoppingItemModel({
     required this.product,
-    required this.quantity,
+    this.quantity = 1,
     this.selectedOptions = const [],
     this.notes = '',
+    this.discountPercentage = 0,
   });
-
-  // Tính tổng giá của item (giá sản phẩm x số lượng)
-  double get totalPrice => product.price * quantity;
 }
