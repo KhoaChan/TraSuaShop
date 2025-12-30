@@ -4,9 +4,7 @@ import 'package:milktea_shop/controllers/theme_controller.dart';
 import 'package:milktea_shop/controllers/shopping_controller.dart';
 import 'package:milktea_shop/controllers/notification_controller.dart';
 import 'package:milktea_shop/models/product.dart';
-import 'package:milktea_shop/utils/number_formatter.dart';
 import 'package:milktea_shop/view/all_product_screen.dart';
-import 'package:milktea_shop/view/shopping_screen.dart';
 import 'package:milktea_shop/view/widgets/product_grid.dart';
 import 'package:milktea_shop/view/widgets/sale_banner.dart';
 import 'package:milktea_shop/view/cart_screen.dart'; // <--- 1. THÊM IMPORT NÀY

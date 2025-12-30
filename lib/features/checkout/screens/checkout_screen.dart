@@ -3,7 +3,7 @@ import 'package:get/get.dart';
 import 'package:milktea_shop/controllers/shopping_controller.dart';
 import 'package:milktea_shop/controllers/order_controller.dart';
 import 'package:milktea_shop/features/checkout/widgets/address_card.dart';
-import 'package:milktea_shop/features/checkout/widgets/order_summary_card.dart';
+import 'package:milktea_shop/features/checkout/widgets/order_summary_card.dart'; // Đảm bảo file này đã sửa code như mục 1
 import 'package:milktea_shop/features/checkout/widgets/payment_method_card.dart';
 import 'package:milktea_shop/features/checkout/widgets/checkout_bottom_bar.dart';
 import 'package:milktea_shop/features/checkout/widgets/checkout_product_list.dart';
@@ -14,35 +14,34 @@ class CheckoutScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Tìm hoặc khởi tạo Controller
     final ShoppingController shoppingController =
         Get.find<ShoppingController>();
     final OrderController orderController = Get.put(OrderController());
-
     final AddressController addressController = Get.put(AddressController());
 
     return Scaffold(
-      backgroundColor: Colors.grey[50], // Màu nền xám nhẹ
+      backgroundColor: Colors.grey[50],
       appBar: AppBar(
         title: const Text('Thanh toán',
             style: TextStyle(fontWeight: FontWeight.bold)),
         centerTitle: true,
         backgroundColor: Colors.white,
         elevation: 0,
-        foregroundColor: Colors.black, // Màu chữ/icon đen
+        foregroundColor: Colors.black,
       ),
-      body: const SingleChildScrollView(
-        padding: EdgeInsets.all(16),
+      body: SingleChildScrollView(
+        // Bỏ const vì bên trong có widget Obx động
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // 1. Địa chỉ nhận hàng (Widget đã tích hợp GPS)
+          children: const [
+            // 1. Địa chỉ
             _SectionTitle(title: 'Địa chỉ nhận hàng'),
             SizedBox(height: 8),
             AddressCard(),
             SizedBox(height: 24),
 
-            // 2. Danh sách sản phẩm
+            // 2. Sản phẩm
             _SectionTitle(title: 'Sản phẩm đã chọn'),
             SizedBox(height: 8),
             CheckoutProductList(),
@@ -54,21 +53,21 @@ class CheckoutScreen extends StatelessWidget {
             PaymentMethodCard(),
             SizedBox(height: 24),
 
-            // 4. Chi tiết thanh toán (Tạm tính, phí ship, tổng cộng)
+            // 4. Chi tiết thanh toán (Đã cập nhật logic hiển thị giảm giá)
             _SectionTitle(title: 'Chi tiết thanh toán'),
             SizedBox(height: 8),
-            OrderSummaryCard(),
+            OrderSummaryCard(), // <--- Widget này sẽ hiển thị dòng giảm giá
 
-            // Khoảng trống dưới cùng để không bị nút đặt hàng che mất
             SizedBox(height: 100),
           ],
         ),
       ),
 
-      // Thanh Bottom Bar: Tổng tiền & Nút Đặt Hàng
+      // Thanh Bottom Bar
       bottomNavigationBar: Obx(() => CheckoutBottomBar(
+            // totalPrice trong ShoppingController bây giờ là giá ĐÃ GIẢM
             totalAmount: shoppingController.totalPrice.value,
-            // Gọi hàm xử lý logic bên OrderController
+
             onPlaceOrder: orderController.isLoading.value
                 ? () {}
                 : () => orderController.placeOrderProcess(),
@@ -77,7 +76,6 @@ class CheckoutScreen extends StatelessWidget {
   }
 }
 
-// Widget tiện ích để hiển thị tiêu đề các mục
 class _SectionTitle extends StatelessWidget {
   final String title;
   const _SectionTitle({required this.title});

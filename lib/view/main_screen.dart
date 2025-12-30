@@ -6,7 +6,6 @@ import 'package:milktea_shop/controllers/navigation_controller.dart';
 import 'package:milktea_shop/controllers/theme_controller.dart';
 import 'package:milktea_shop/controllers/user_controller.dart';
 import 'package:milktea_shop/view/account_screen.dart';
-import 'package:milktea_shop/view/all_product_screen.dart';
 import 'package:milktea_shop/view/home_screen.dart';
 import 'package:milktea_shop/view/shopping_screen.dart';
 import 'package:milktea_shop/view/widgets/custom_bottom_navbar.dart';

@@ -27,8 +27,7 @@ class ProductCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final shoppingController = Get.find<ShoppingController>();
-
+    // Logic mở chi tiết (vẫn cho mở xem dù hết hàng, tùy bạn chọn)
     void openDetail() {
       Get.to(() => ProductDetailScreen(product: product));
     }
@@ -48,7 +47,6 @@ class ProductCard extends StatelessWidget {
                   ClipRRect(
                     borderRadius:
                         const BorderRadius.vertical(top: Radius.circular(12)),
-                    // KHÔNG CÒN HERO WIDGET Ở ĐÂY NỮA
                     child: Image.network(
                       fixImageUrl(product.imageUrl),
                       width: double.infinity,
@@ -61,7 +59,7 @@ class ProductCard extends StatelessWidget {
                     ),
                   ),
 
-                  // Nhãn Hết hàng
+                  // Nhãn Hết hàng (Overlay trên ảnh)
                   if (!product.isAvailable)
                     Container(
                       decoration: const BoxDecoration(
@@ -104,21 +102,35 @@ class ProductCard extends StatelessWidget {
               ),
             ),
 
-            // --- 3. NÚT THÊM VÀO GIỎ ---
+            // --- 3. NÚT THÊM VÀO GIỎ (ĐÃ SỬA) ---
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
+                // Logic: Nếu hết hàng -> null (disable nút)
                 onPressed: product.isAvailable ? openDetail : null,
+
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: Theme.of(context).primaryColor,
+                  // Logic màu: Còn hàng -> Màu chính, Hết hàng -> Màu xám
+                  backgroundColor: product.isAvailable
+                      ? Theme.of(context).primaryColor
+                      : Colors.grey,
+
+                  // Màu khi bị disable
+                  disabledBackgroundColor: Colors.grey,
+                  disabledForegroundColor: Colors.white,
+
                   shape: const RoundedRectangleBorder(
                     borderRadius:
                         BorderRadius.vertical(bottom: Radius.circular(12)),
                   ),
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
-                child: const Text("Thêm vào giỏ",
-                    style: TextStyle(color: Colors.white)),
+
+                // Logic chữ: Thay đổi nội dung text
+                child: Text(
+                  product.isAvailable ? "Thêm vào giỏ" : "Hết hàng",
+                  style: const TextStyle(color: Colors.white),
+                ),
               ),
             )
           ],

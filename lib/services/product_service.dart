@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../models/product.dart';
-import 'package:milktea_shop/models/category_model.dart';
 
 class ProductService {
   // Thay IP theo máy của bạn (10.0.2.2 hoặc IP LAN)
@@ -53,6 +52,4 @@ class ProductService {
     );
     return response.statusCode == 200;
   }
-
-  
 }

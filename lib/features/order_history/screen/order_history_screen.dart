@@ -101,6 +101,10 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
   }
 
   Widget _buildOrderItem(OrderModel order) {
+    // Xác định giá hiển thị: Nếu có finalAmount (>0) thì dùng, không thì dùng totalAmount
+    double displayTotal =
+        order.finalAmount > 0 ? order.finalAmount : order.totalAmount;
+
     return GestureDetector(
       onTap: () {
         Get.to(() => OrderDetailScreen(order: order));
@@ -114,6 +118,7 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // HEADER: Ngày giờ + Trạng thái
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -144,6 +149,8 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
                 ],
               ),
               const Divider(height: 16),
+
+              // DANH SÁCH MÓN (Chỉ hiện tóm tắt)
               ...order.items.map((item) {
                 return Padding(
                   padding: const EdgeInsets.symmetric(vertical: 6),
@@ -160,8 +167,6 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
                             Text(item.productName,
                                 style: const TextStyle(
                                     fontSize: 15, fontWeight: FontWeight.w500)),
-
-                            // --- HIỂN THỊ OPTIONS ---
                             if (item.options.isNotEmpty)
                               Padding(
                                 padding: const EdgeInsets.only(top: 2),
@@ -169,22 +174,15 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
                                   item.options,
                                   style: TextStyle(
                                       color: Colors.grey[700], fontSize: 13),
+                                  maxLines: 1,
+                                  overflow: TextOverflow
+                                      .ellipsis, // Cắt bớt nếu quá dài
                                 ),
-                              ),
-                            // -----------------------
-
-                            if (item.notes.isNotEmpty)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 2),
-                                child: Text("Ghi chú: ${item.notes}",
-                                    style: const TextStyle(
-                                        color: Colors.grey,
-                                        fontSize: 12,
-                                        fontStyle: FontStyle.italic)),
                               ),
                           ],
                         ),
                       ),
+                      // Giá từng món (Giữ nguyên giá gốc món đó)
                       Text(
                         currencyFormat.format(item.price * item.quantity),
                         style:
@@ -194,18 +192,41 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
                   ),
                 );
               }).toList(),
+
               const Divider(height: 16),
+
+              // TỔNG CỘNG (ĐÃ SỬA: HIỂN THỊ GIÁ THỰC TẾ)
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   const Text("Tổng cộng:",
                       style: TextStyle(fontWeight: FontWeight.w500)),
-                  Text(
-                    currencyFormat.format(order.totalAmount),
-                    style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: Theme.of(context).primaryColor),
+
+                  // Cột hiển thị giá
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      // 1. Nếu có giảm giá -> Hiện giá gốc bị gạch ngang
+                      if (order.discountAmount > 0)
+                        Text(
+                          currencyFormat.format(order.totalAmount),
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: Colors.grey,
+                            decoration: TextDecoration.lineThrough,
+                          ),
+                        ),
+
+                      // 2. Giá thực trả (Final)
+                      Text(
+                        currencyFormat.format(displayTotal),
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: Theme.of(context).primaryColor,
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),

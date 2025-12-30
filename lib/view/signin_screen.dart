@@ -7,7 +7,6 @@ import 'package:milktea_shop/view/main_screen.dart';
 import 'package:milktea_shop/view/signup_screen.dart';
 import 'package:milktea_shop/view/widgets/custom_textfield.dart';
 import '../controllers/user_controller.dart';
-import '../models/user_model.dart';
 import '../services/auth_service.dart';
 import 'package:logger/logger.dart';
 

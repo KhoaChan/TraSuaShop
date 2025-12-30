@@ -110,6 +110,10 @@ class _AdminOrderScreenState extends State<AdminOrderScreen> {
         itemCount: filteredOrders.length,
         itemBuilder: (context, index) {
           final order = filteredOrders[index];
+          // Logic hiển thị giá: Nếu có finalAmount (>0) thì dùng, không thì dùng totalAmount
+          double displayTotal =
+              order.finalAmount > 0 ? order.finalAmount : order.totalAmount;
+
           return Card(
             margin: const EdgeInsets.only(bottom: 16),
             elevation: 4,
@@ -120,21 +124,62 @@ class _AdminOrderScreenState extends State<AdminOrderScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // --- Header: Thời gian & Tổng tiền ---
+                  // --- Header: Thời gian & Tổng tiền (ĐÃ SỬA) ---
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    crossAxisAlignment:
+                        CrossAxisAlignment.start, // Căn trên cùng
                     children: [
                       Text(
                         DateFormat('dd/MM HH:mm').format(order.createdAt),
                         style: const TextStyle(
                             fontWeight: FontWeight.bold, color: Colors.grey),
                       ),
-                      Text(
-                        currencyFormat.format(order.totalAmount),
-                        style: const TextStyle(
-                            color: Colors.red,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 18),
+
+                      // Cột hiển thị giá tiền
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          // 1. Nếu có giảm giá -> Hiện giá gốc gạch ngang
+                          if (order.discountAmount > 0)
+                            Text(
+                              currencyFormat.format(order.totalAmount),
+                              style: const TextStyle(
+                                fontSize: 13,
+                                color: Colors.grey,
+                                decoration: TextDecoration.lineThrough,
+                              ),
+                            ),
+
+                          // 2. Giá thực thu (Màu đỏ đậm)
+                          Text(
+                            currencyFormat.format(displayTotal),
+                            style: const TextStyle(
+                                color: Colors.red,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 18),
+                          ),
+
+                          // 3. Badge Coupon (Nếu có)
+                          if (order.couponCode.isNotEmpty)
+                            Container(
+                              margin: const EdgeInsets.only(top: 4),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: Colors.red[50],
+                                border: Border.all(color: Colors.red),
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: Text(
+                                order.couponCode,
+                                style: const TextStyle(
+                                    fontSize: 10,
+                                    color: Colors.red,
+                                    fontWeight: FontWeight.bold),
+                              ),
+                            ),
+                        ],
                       ),
                     ],
                   ),
@@ -154,9 +199,8 @@ class _AdminOrderScreenState extends State<AdminOrderScreen> {
                   const Text("Đồ uống:",
                       style: TextStyle(fontWeight: FontWeight.bold)),
 
-                  // --- Danh sách món (SỬA ĐỔI Ở ĐÂY) ---
+                  // --- Danh sách món ---
                   ...order.items.map((item) {
-                    // Option bây giờ là String, hiển thị trực tiếp
                     return Padding(
                       padding: const EdgeInsets.only(left: 10, top: 4),
                       child: Column(

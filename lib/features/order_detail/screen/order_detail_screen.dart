@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:milktea_shop/models/order_model.dart';
 import 'package:milktea_shop/utils/number_formatter.dart';
@@ -75,22 +74,84 @@ class OrderDetailScreen extends StatelessWidget {
 
             const Divider(height: 30),
 
-            // 5. Tổng tiền
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            // --- 5. TỔNG KẾT THANH TOÁN (ĐÃ SỬA: CÓ HIỂN THỊ GIẢM GIÁ) ---
+            Column(
               children: [
-                const Text("Tổng tiền thanh toán",
-                    style:
-                        TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                Text(
-                  NumberFormatter.formatPrice(order.totalAmount),
-                  style: TextStyle(
-                      color: Theme.of(context).primaryColor,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 18),
+                // A. Tạm tính (Giá gốc)
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text("Tạm tính",
+                        style: TextStyle(color: Colors.grey)),
+                    Text(
+                      NumberFormatter.formatPrice(order.totalAmount),
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+
+                // B. Giảm giá (Chỉ hiện nếu có)
+                if (order.discountAmount > 0) ...[
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Row(
+                        children: [
+                          const Text("Giảm giá ",
+                              style: TextStyle(color: Colors.grey)),
+                          // Badge hiển thị mã Code
+                          if (order.couponCode.isNotEmpty)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 4, vertical: 2),
+                              decoration: BoxDecoration(
+                                  color: Colors.red[50],
+                                  border: Border.all(color: Colors.red),
+                                  borderRadius: BorderRadius.circular(4)),
+                              child: Text(
+                                order.couponCode,
+                                style: const TextStyle(
+                                    fontSize: 10,
+                                    color: Colors.red,
+                                    fontWeight: FontWeight.bold),
+                              ),
+                            )
+                        ],
+                      ),
+                      Text(
+                        "-${NumberFormatter.formatPrice(order.discountAmount)}",
+                        style: const TextStyle(
+                            color: Colors.green, fontWeight: FontWeight.bold),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  const Divider(),
+                ],
+
+                // C. Tổng thanh toán thực tế (Final Amount)
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text("Tổng tiền thanh toán",
+                        style: TextStyle(
+                            fontWeight: FontWeight.bold, fontSize: 16)),
+                    Text(
+                      // Nếu có finalAmount (đơn mới) thì dùng, không thì dùng totalAmount (đơn cũ)
+                      NumberFormatter.formatPrice(order.finalAmount > 0
+                          ? order.finalAmount
+                          : order.totalAmount),
+                      style: TextStyle(
+                          color: Theme.of(context).primaryColor,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 18),
+                    ),
+                  ],
                 ),
               ],
             ),
+            const SizedBox(height: 30),
           ],
         ),
       ),
@@ -141,9 +202,6 @@ class OrderDetailScreen extends StatelessWidget {
 
   // Widget Timeline tự chế (Không cần cài thêm thư viện)
   Widget _buildOrderTimeline(BuildContext context, String currentStatus) {
-    // Các bước: Pending -> Processing -> Delivered
-    // Cancelled là trường hợp riêng
-
     if (currentStatus == 'Cancelled') {
       return Container(
         width: double.infinity,

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:milktea_shop/controllers/order_controller.dart';
-import 'package:milktea_shop/utils/app_textstyles.dart';
 
 class PaymentMethodCard extends StatelessWidget {
   const PaymentMethodCard({super.key});
@@ -27,7 +26,7 @@ class PaymentMethodCard extends StatelessWidget {
       ),
       child: Obx(() => Column(
             children: [
-              // 1. Tiền mặt (Vẫn chọn bình thường)
+              // 1. Tiền mặt
               RadioListTile<String>(
                 value: 'COD',
                 groupValue: orderController.paymentMethod.value,
@@ -40,25 +39,27 @@ class PaymentMethodCard extends StatelessWidget {
 
               const Divider(height: 1),
 
-              // 2. Chuyển khoản / Ví điện tử (ĐÃ BỊ VÔ HIỆU HÓA)
+              // 2. Chuyển khoản ngân hàng (ĐÃ MỞ KHÓA)
               RadioListTile<String>(
                 value: 'TRANSFER',
                 groupValue: orderController.paymentMethod.value,
-                // --- FIX: Set null để disable nút này ---
-                onChanged: null,
-                // ----------------------------------------
-                title: Text("Chuyển khoản / Ví điện tử",
+                onChanged: (val) {
+                  orderController.setPaymentMethod(val!);
+                  // Có thể hiện thông báo nhỏ
+                  Get.snackbar(
+                      "Thông báo", "Mã QR sẽ hiện ra sau khi bạn bấm Đặt hàng",
+                      snackPosition: SnackPosition.BOTTOM,
+                      duration: const Duration(seconds: 2));
+                },
+                title: const Text("Chuyển khoản ngân hàng (VietQR)",
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
-                      // Làm mờ chữ đi cho giống trạng thái disabled
-                      color: isDark ? Colors.grey[600] : Colors.grey[400],
                     )),
                 subtitle: const Text(
-                  "ZaloPay, Momo (Tính năng sắp ra mắt)",
-                  style: TextStyle(fontStyle: FontStyle.italic, fontSize: 12),
+                  "Quét mã QR để thanh toán nhanh",
+                  style: TextStyle(fontSize: 12, color: Colors.grey),
                 ),
-                // Icon màu xám
-                secondary: const Icon(Icons.qr_code, color: Colors.grey),
+                secondary: const Icon(Icons.qr_code_2, color: Colors.blue),
                 activeColor: Theme.of(context).primaryColor,
               ),
             ],

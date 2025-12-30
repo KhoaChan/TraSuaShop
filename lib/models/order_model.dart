@@ -4,10 +4,15 @@ class OrderModel {
   final String customerPhone;
   final String customerAddress;
   final List<OrderItem> items;
-  final double totalAmount;
+  final double totalAmount; // Giá gốc
   final String status;
   final DateTime createdAt;
   final String notes;
+
+  // --- CÁC TRƯỜNG MỚI CHO COUPON ---
+  final String couponCode;
+  final double discountAmount;
+  final double finalAmount; // Giá thực trả
 
   OrderModel({
     required this.id,
@@ -19,6 +24,9 @@ class OrderModel {
     required this.status,
     required this.createdAt,
     this.notes = '',
+    this.couponCode = '',
+    this.discountAmount = 0.0,
+    this.finalAmount = 0.0,
   });
 
   factory OrderModel.fromJson(Map<String, dynamic> json) {
@@ -31,12 +39,33 @@ class OrderModel {
               ?.map((item) => OrderItem.fromJson(item))
               .toList() ??
           [],
-      totalAmount: (json['totalAmount'] ?? 0).toDouble(),
+
+      // Chuyển đổi an toàn sang double (tránh lỗi int is not subtype of double)
+      totalAmount: (json['totalAmount'] is num)
+          ? (json['totalAmount'] as num).toDouble()
+          : 0.0,
+
       status: json['status'] ?? 'Pending',
       createdAt: json['createdAt'] != null
           ? DateTime.parse(json['createdAt'])
           : DateTime.now(),
       notes: json['notes'] ?? '',
+
+      // --- 1. Map Coupon Code ---
+      couponCode: json['couponCode'] ?? '',
+
+      // --- 2. Map Discount Amount (Số tiền giảm) ---
+      discountAmount: (json['discountAmount'] is num)
+          ? (json['discountAmount'] as num).toDouble()
+          : 0.0,
+
+      // --- 3. Map Final Amount (Giá thực trả) ---
+      // Logic: Nếu server trả về finalAmount thì lấy, nếu không (đơn cũ) thì lấy totalAmount
+      finalAmount: (json['finalAmount'] is num)
+          ? (json['finalAmount'] as num).toDouble()
+          : (json['totalAmount'] is num)
+              ? (json['totalAmount'] as num).toDouble()
+              : 0.0,
     );
   }
 }
@@ -91,7 +120,7 @@ class OrderItem {
       productId: json['productId'] ?? json['product'] ?? '',
       productName: json['productName'] ?? json['name'] ?? 'Sản phẩm',
       quantity: json['quantity'] ?? 0,
-      price: (json['price'] ?? 0).toDouble(),
+      price: (json['price'] is num) ? (json['price'] as num).toDouble() : 0.0,
       options: parsedOptions, // Gán kết quả đã xử lý vào đây
       notes: json['notes'] ?? json['note'] ?? '',
     );
