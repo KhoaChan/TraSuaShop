@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+import 'package:milktea_shop/controllers/order_controller.dart';
 import 'package:milktea_shop/utils/app_textstyles.dart';
 
 class PaymentMethodCard extends StatelessWidget {
@@ -7,8 +9,9 @@ class PaymentMethodCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final OrderController orderController = Get.find<OrderController>();
+
     return Container(
-      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(16),
@@ -22,47 +25,44 @@ class PaymentMethodCard extends StatelessWidget {
           ),
         ],
       ),
-      child: Column(
-        children: [
-          Row(
+      child: Obx(() => Column(
             children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: Colors.blue[50],
-                  borderRadius: BorderRadius.circular(8),
-                ), // BoxDecoration
-                child: Image.asset(
-                  'assets/images/ODF.png',
-                  height: 25,
-                ),
+              // 1. Tiền mặt (Vẫn chọn bình thường)
+              RadioListTile<String>(
+                value: 'COD',
+                groupValue: orderController.paymentMethod.value,
+                onChanged: (val) => orderController.setPaymentMethod(val!),
+                title: const Text("Tiền mặt khi nhận hàng (COD)",
+                    style: TextStyle(fontWeight: FontWeight.bold)),
+                secondary: const Icon(Icons.money, color: Colors.green),
+                activeColor: Theme.of(context).primaryColor,
               ),
-              const SizedBox(
-                width: 12,
-              ),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Zalopay*5409',
-                      style: AppTextstyles.withColor(AppTextstyles.bodyLarge,
-                          Theme.of(context).textTheme.bodyLarge!.color!),
-                    ),
-                  ],
+
+              const Divider(height: 1),
+
+              // 2. Chuyển khoản / Ví điện tử (ĐÃ BỊ VÔ HIỆU HÓA)
+              RadioListTile<String>(
+                value: 'TRANSFER',
+                groupValue: orderController.paymentMethod.value,
+                // --- FIX: Set null để disable nút này ---
+                onChanged: null,
+                // ----------------------------------------
+                title: Text("Chuyển khoản / Ví điện tử",
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      // Làm mờ chữ đi cho giống trạng thái disabled
+                      color: isDark ? Colors.grey[600] : Colors.grey[400],
+                    )),
+                subtitle: const Text(
+                  "ZaloPay, Momo (Tính năng sắp ra mắt)",
+                  style: TextStyle(fontStyle: FontStyle.italic, fontSize: 12),
                 ),
-              ),
-              IconButton(
-                onPressed: () {},
-                icon: Icon(
-                  Icons.edit_outlined,
-                  color: Theme.of(context).primaryColor,
-                ),
+                // Icon màu xám
+                secondary: const Icon(Icons.qr_code, color: Colors.grey),
+                activeColor: Theme.of(context).primaryColor,
               ),
             ],
-          ),
-        ],
-      ),
+          )),
     );
   }
 }

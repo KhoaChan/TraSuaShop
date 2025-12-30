@@ -4,8 +4,8 @@ import 'package:milktea_shop/models/product.dart';
 import 'package:milktea_shop/models/category_model.dart';
 import 'package:milktea_shop/models/item_option.dart';
 import '../services/api_service.dart';
+import 'package:milktea_shop/models/shopping_item_model.dart';
 
-// Model phụ cho giỏ hàng
 class ShoppingItem {
   final Product product;
   int quantity;
@@ -33,6 +33,7 @@ class ShoppingController extends GetxController {
   // SỬA: Dùng selectedCategoryId thay vì selectedCategory
   var selectedCategoryId = 'ALL'.obs;
   var categories = <CategoryModel>[].obs;
+  var shoppingItems = <ShoppingItemModel>[].obs;
 
   final _storage = GetStorage();
   List<dynamic> _favoriteIds = [];
@@ -186,97 +187,115 @@ class ShoppingController extends GetxController {
   // ==================================================
   // PHẦN 2: QUẢN LÝ GIỎ HÀNG (GIỮ NGUYÊN)
   // ==================================================
-  var shoppingItems = <ShoppingItem>[].obs;
   var totalPrice = 0.0.obs;
 
   int get count => shoppingItems.fold(0, (sum, item) => sum + item.quantity);
 
-  void addToShopping(Product product,
-      {List<OptionGroup> options = const [],
-      String notes = '',
-      int quantity = 1}) {
-    bool found = false;
+  void _calculateTotalPrice() {
+    double total = 0.0;
+
     for (var item in shoppingItems) {
-      if (item.product.id == product.id &&
-          _areOptionsEqual(item.selectedOptions, options)) {
-        item.quantity += quantity;
-        found = true;
-        break;
+      double itemOnePrice = item.product.price; // Giá gốc
+
+      // Cộng thêm giá các Option (Topping, Size...) đã chọn
+      for (var group in item.selectedOptions) {
+        for (var option in group.options) {
+          if (option.isSelected) {
+            itemOnePrice += option.price;
+          }
+        }
       }
+
+      // Cộng vào tổng: Giá 1 ly (đã kèm topping) * Số lượng
+      total += itemOnePrice * item.quantity;
     }
 
-    if (!found) {
-      shoppingItems.add(ShoppingItem(
+    // Cập nhật biến quan sát (Obs) để UI tự nhảy số
+    totalPrice.value = total;
+  }
+
+  void addToShopping(Product product,
+      {List<OptionGroup>? options, String notes = '', int quantity = 1}) {
+    // Tìm xem trong giỏ đã có món nào Y HỆT chưa (Cùng ID + Cùng Options)
+    var existingItem = shoppingItems.firstWhereOrNull((item) {
+      bool isSameProduct = item.product.id == product.id;
+      // Hàm so sánh Option tự viết (Xem bên dưới)
+      bool isSameOptions = _compareOptions(item.selectedOptions, options ?? []);
+      return isSameProduct && isSameOptions;
+    });
+
+    if (existingItem != null) {
+      // Nếu đã có món y hệt -> Chỉ tăng số lượng
+      existingItem.quantity += quantity;
+      shoppingItems.refresh(); // Cập nhật UI
+    } else {
+      // Nếu khác Option -> Thêm dòng mới
+      // Phải clone options để tránh tham chiếu biến
+      shoppingItems.add(ShoppingItemModel(
         product: product,
         quantity: quantity,
-        selectedOptions: options,
+        selectedOptions: options ?? [], // Lưu option vào model
         notes: notes,
       ));
     }
 
+    // Tính lại tổng tiền ngay
+    _calculateTotalPrice();
+  }
+
+// 2. Hàm tăng số lượng (Dùng cho nút + ở CartScreen)
+  void increaseQuantity(ShoppingItemModel item) {
+    item.quantity++;
     shoppingItems.refresh();
-    updateTotal();
+    _calculateTotalPrice();
+  }
 
-    if (!Get.isSnackbarOpen) {
-      Get.snackbar("Thành công", "Đã thêm ${product.name} vào giỏ",
-          duration: const Duration(seconds: 1),
-          snackPosition: SnackPosition.TOP);
+  // 3. Hàm giảm số lượng
+  void decreaseQuantity(ShoppingItemModel item) {
+    if (item.quantity > 1) {
+      item.quantity--;
+    } else {
+      shoppingItems.remove(item);
     }
+    shoppingItems.refresh();
+    _calculateTotalPrice();
   }
 
-  bool _areOptionsEqual(List<OptionGroup> list1, List<OptionGroup> list2) {
-    if (list1.length != list2.length) return false;
-    String str1 = list1
-        .map((g) =>
-            g.options.where((o) => o.isSelected).map((o) => o.name).join())
-        .join();
-    String str2 = list2
-        .map((g) =>
-            g.options.where((o) => o.isSelected).map((o) => o.name).join())
-        .join();
-    return str1 == str2;
-  }
-
-  void updateTotal() {
-    double total = 0.0;
-    for (var item in shoppingItems) {
-      double itemPrice = item.product.price;
-      for (var group in item.selectedOptions) {
-        for (var option in group.options) {
-          if (option.isSelected) itemPrice += option.price;
-        }
-      }
-      double lineTotal = itemPrice * item.quantity;
-      if (item.discountPercentage > 0) {
-        lineTotal = lineTotal * (1 - item.discountPercentage / 100);
-      }
-      total += lineTotal;
-    }
-    totalPrice.value = total;
-  }
-
-  void decreaseQuantity(ShoppingItem item) {
-    final index = shoppingItems.indexOf(item);
-    if (index != -1) {
-      if (shoppingItems[index].quantity > 1) {
-        shoppingItems[index].quantity--;
-      } else {
-        shoppingItems.removeAt(index);
-      }
-      shoppingItems.refresh();
-      updateTotal();
-    }
-  }
-
-  void removeFromShopping(ShoppingItem item) {
+  removeShoppingItem(ShoppingItemModel item) {
     shoppingItems.remove(item);
     shoppingItems.refresh();
-    updateTotal();
+    _calculateTotalPrice();
   }
 
+  // 4. Hàm so sánh Option (Helper)
+  bool _compareOptions(List<dynamic> list1, List<dynamic> list2) {
+    if (list1.length != list2.length) return false;
+
+    // Gom tất cả tên option đã chọn của list 1 vào 1 Set
+    Set<String> selectedNames1 = {};
+    for (var group in list1) {
+      for (var opt in group.options) {
+        if (opt.isSelected) selectedNames1.add(opt.name);
+      }
+    }
+
+    // Gom tất cả tên option đã chọn của list 2 vào 1 Set
+    Set<String> selectedNames2 = {};
+    for (var group in list2) {
+      for (var opt in group.options) {
+        if (opt.isSelected) selectedNames2.add(opt.name);
+      }
+    }
+
+    // So sánh 2 Set có giống nhau hoàn toàn không
+    return selectedNames1.length == selectedNames2.length &&
+        selectedNames1.containsAll(selectedNames2);
+  }
+
+  // 5. Hàm xóa sạch giỏ hàng (Dùng khi Đăng xuất)
   void clearShopping() {
     shoppingItems.clear();
-    totalPrice.value = 0;
+    totalPrice.value = 0.0;
   }
 
   String getOptionsString(List<OptionGroup> groups) {

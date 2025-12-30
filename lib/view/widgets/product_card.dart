@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:milktea_shop/controllers/shopping_controller.dart';
-import 'package:milktea_shop/controllers/wish_list_controller.dart';
 import 'package:milktea_shop/models/product.dart';
 import 'package:milktea_shop/utils/number_formatter.dart';
 import 'package:milktea_shop/view/product_detail_screen.dart';
@@ -29,13 +28,13 @@ class ProductCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final shoppingController = Get.find<ShoppingController>();
-    final wishListController = Get.put(WishListController());
+
+    void openDetail() {
+      Get.to(() => ProductDetailScreen(product: product));
+    }
 
     return GestureDetector(
-      onTap: () {
-        // Chuyển màn hình bình thường, không cần tag
-        Get.to(() => ProductDetailScreen(product: product));
-      },
+      onTap: openDetail,
       child: Card(
         elevation: 2,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -60,30 +59,6 @@ class ProductCard extends StatelessWidget {
                             child: Icon(Icons.image_not_supported)),
                       ),
                     ),
-                  ),
-
-                  // Nút Tim
-                  Positioned(
-                    top: 5,
-                    right: 5,
-                    child: Obx(() {
-                      final isFavorite = wishListController.isFavorite(product);
-                      return CircleAvatar(
-                        backgroundColor: Colors.white.withOpacity(0.8),
-                        radius: 16,
-                        child: IconButton(
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(),
-                          icon: Icon(
-                            isFavorite ? Icons.favorite : Icons.favorite_border,
-                            color: isFavorite ? Colors.red : Colors.grey,
-                            size: 20,
-                          ),
-                          onPressed: () =>
-                              wishListController.toggleFavorite(product),
-                        ),
-                      );
-                    }),
                   ),
 
                   // Nhãn Hết hàng
@@ -133,9 +108,7 @@ class ProductCard extends StatelessWidget {
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                onPressed: product.isAvailable
-                    ? () => shoppingController.addToShopping(product)
-                    : null,
+                onPressed: product.isAvailable ? openDetail : null,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Theme.of(context).primaryColor,
                   shape: const RoundedRectangleBorder(

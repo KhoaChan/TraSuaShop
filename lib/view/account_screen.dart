@@ -103,14 +103,6 @@ class AccountScreen extends StatelessWidget {
                   children: [
                     _buildAccountItem(
                       context,
-                      icon: Icons.shopping_bag_outlined,
-                      title: 'Đơn hàng của tôi',
-                      subtitle: 'Theo dõi trạng thái đơn hàng',
-                      onTap: () => Get.to(() => ShoppingScreen()),
-                    ),
-                    _buildDivider(),
-                    _buildAccountItem(
-                      context,
                       icon: Icons.history,
                       title: 'Lịch sử đơn hàng',
                       subtitle: 'Theo dõi trạng thái đơn hàng',
@@ -123,14 +115,6 @@ class AccountScreen extends StatelessWidget {
                       title: 'Yêu thích',
                       subtitle: 'Sản phẩm đã lưu',
                       onTap: () => Get.to(() => const WishListScreen()),
-                    ),
-                    _buildDivider(),
-                    _buildAccountItem(
-                      context,
-                      icon: Icons.location_on_outlined,
-                      title: 'Sổ địa chỉ',
-                      subtitle: 'Quản lý địa chỉ giao hàng',
-                      onTap: () => Get.to(() => {}), //ShippingAdressScreen()),
                     ),
                     _buildDivider(),
 

@@ -56,8 +56,9 @@ class _AdminOrderScreenState extends State<AdminOrderScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (_isLoading)
+    if (_isLoading) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
 
     return DefaultTabController(
       length: 3,
@@ -81,10 +82,9 @@ class _AdminOrderScreenState extends State<AdminOrderScreen> {
             _buildOrderList(["Pending"]),
 
             // Tab 2: Đơn đang pha chế hoặc đang giao
-            // Lưu ý: Tên status phải khớp CHÍNH XÁC với Enum trong Backend (order.js)
             _buildOrderList(["Processing"]),
 
-            // Tab 3: Đơn đã hủy (hoặc Completed nếu bạn có thêm status này)
+            // Tab 3: Đơn đã hủy hoặc hoàn thành
             _buildOrderList(["Cancelled", "Delivered"]),
           ],
         ),
@@ -130,8 +130,7 @@ class _AdminOrderScreenState extends State<AdminOrderScreen> {
                             fontWeight: FontWeight.bold, color: Colors.grey),
                       ),
                       Text(
-                        currencyFormat.format(
-                            order.totalAmount), // Dùng biến mới totalAmount
+                        currencyFormat.format(order.totalAmount),
                         style: const TextStyle(
                             color: Colors.red,
                             fontWeight: FontWeight.bold,
@@ -155,11 +154,9 @@ class _AdminOrderScreenState extends State<AdminOrderScreen> {
                   const Text("Đồ uống:",
                       style: TextStyle(fontWeight: FontWeight.bold)),
 
-                  // --- Danh sách món (Hiển thị cả Topping/Size) ---
+                  // --- Danh sách món (SỬA ĐỔI Ở ĐÂY) ---
                   ...order.items.map((item) {
-                    // Tạo chuỗi option (Ví dụ: Size L, 50% Đường)
-                    String optionsStr =
-                        item.selectedOptions.map((opt) => opt.name).join(", ");
+                    // Option bây giờ là String, hiển thị trực tiếp
                     return Padding(
                       padding: const EdgeInsets.only(left: 10, top: 4),
                       child: Column(
@@ -167,8 +164,10 @@ class _AdminOrderScreenState extends State<AdminOrderScreen> {
                         children: [
                           Text("• ${item.productName} x${item.quantity}",
                               style: const TextStyle(fontSize: 16)),
-                          if (optionsStr.isNotEmpty)
-                            Text("   + $optionsStr",
+
+                          // Kiểm tra nếu có option thì hiển thị
+                          if (item.options.isNotEmpty)
+                            Text("   + ${item.options}",
                                 style: const TextStyle(
                                     fontSize: 12, color: Colors.grey)),
                         ],
@@ -205,8 +204,10 @@ class _AdminOrderScreenState extends State<AdminOrderScreen> {
                       if (order.status == 'Processing')
                         ElevatedButton.icon(
                           onPressed: () => _updateStatus(order.id, "Delivered"),
-                          icon: const Icon(Icons.delivery_dining),
-                          label: const Text("Bắt đầu giao"),
+                          icon: const Icon(Icons.delivery_dining,
+                              color: Colors.white),
+                          label: const Text("Bắt đầu giao",
+                              style: TextStyle(color: Colors.white)),
                           style: ElevatedButton.styleFrom(
                               backgroundColor: Colors.blue),
                         ),
